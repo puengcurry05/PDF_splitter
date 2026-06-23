@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF 페이지 추출기</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', sans-serif;
+      background: #f0f0f5;
+      color: #1c1c1e;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: white;
+      padding: 0 32px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid #e0e0e5;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    header svg { flex-shrink: 0; }
+    header h1 { font-size: 17px; font-weight: 600; }
+
+    /* ── Layout ── */
+    .container { max-width: 1280px; margin: 0 auto; padding: 28px 20px 100px; }
+
+    /* ── Upload ── */
+    #uploadArea {
+      background: white;
+      border: 2px dashed #c4c4cc;
+      border-radius: 16px;
+      padding: 72px 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    #uploadArea:hover, #uploadArea.drag-over {
+      border-color: #007aff;
+      background: #f0f6ff;
+    }
+    .upload-icon { font-size: 52px; margin-bottom: 14px; }
+    #uploadArea h2 { font-size: 17px; margin-bottom: 6px; }
+    #uploadArea p  { color: #6e6e73; font-size: 14px; }
+
+    /* ── Control panel ── */
+    #controls {
+      display: none;
+      background: white;
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    #controls.show { display: block; }
+
+    .file-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #ebebef;
+    }
+    .file-name  { font-size: 15px; font-weight: 600; }
+    .file-pages { font-size: 13px; color: #6e6e73; }
+    #changeBtn  {
+      margin-left: auto;
+      padding: 7px 14px;
+      border: 1px solid #d0d0d8;
+      border-radius: 8px;
+      background: white;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    #changeBtn:hover { background: #f5f5f7; }
+
+    .row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+
+    .field-group { flex: 1; min-width: 200px; }
+    .field-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #6e6e73;
+      letter-spacing: .3px;
+      margin-bottom: 5px;
+    }
+    #rangeInput {
+      width: 100%;
+      padding: 9px 13px;
+      border: 1px solid #d0d0d8;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    #rangeInput:focus { border-color: #007aff; }
+    .hint  { font-size: 12px; color: #8e8e93; margin-top: 4px; }
+    .error { font-size: 12px; color: #ff3b30; margin-top: 3px; min-height: 16px; }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      padding-top: 18px;
+    }
+    .btn {
+      padding: 9px 15px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: background .15s;
+      white-space: nowrap;
+    }
+    .btn-secondary { background: #f2f2f7; color: #1c1c1e; }
+    .btn-secondary:hover { background: #e5e5ea; }
+    .btn-invert { background: #3c3c3e; color: white; }
+    .btn-invert:hover { background: #2c2c2e; }
+
+    .sel-summary {
+      align-self: flex-end;
+      padding-bottom: 10px;
+      font-size: 13px;
+      color: #6e6e73;
+      white-space: nowrap;
+    }
+
+    /* ── Thumbnails ── */
+    #thumbSection { display: none; }
+    #thumbSection.show { display: block; }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .section-title { font-size: 15px; font-weight: 600; }
+    .section-hint  { font-size: 12px; color: #8e8e93; }
+
+    #progress-bar-wrap {
+      background: #e5e5ea;
+      border-radius: 4px;
+      height: 4px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      display: none;
+    }
+    #progress-bar {
+      background: #007aff;
+      height: 100%;
+      width: 0%;
+      transition: width .15s;
+      border-radius: 4px;
+    }
+
+    #thumbGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 14px;
+    }
+
+    .thumb-item {
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+    }
+    .thumb-frame {
+      border: 3px solid transparent;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #e8e8ed;
+      box-shadow: 0 2px 6px rgba(0,0,0,.1);
+      transition: border-color .15s, box-shadow .15s;
+      position: relative;
+    }
+    .thumb-item:hover .thumb-frame {
+      box-shadow: 0 4px 14px rgba(0,0,0,.16);
+    }
+    .thumb-item.selected .thumb-frame {
+      border-color: #007aff;
+      box-shadow: 0 0 0 2px rgba(0,122,255,.25);
+    }
+    .thumb-frame canvas { display: block; width: 100%; }
+    .thumb-placeholder {
+      aspect-ratio: 3/4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #aeaeb2;
+      font-size: 12px;
+    }
+    .check-badge {
+      position: absolute;
+      top: 5px; right: 5px;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: #007aff;
+      color: white;
+      font-size: 11px;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    .thumb-item.selected .check-badge { opacity: 1; }
+    .page-label {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 500;
+      color: #8e8e93;
+      margin-top: 5px;
+    }
+    .thumb-item.selected .page-label { color: #007aff; }
+
+    /* ── Bottom action bar ── */
+    #actionBar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(255,255,255,.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid #d0d0d8;
+      padding: 12px 32px;
+      display: none;
+      align-items: center;
+      gap: 14px;
+      z-index: 100;
+    }
+    #actionBar.show { display: flex; }
+
+    .bar-count { font-size: 14px; color: #3c3c3e; white-space: nowrap; }
+    .bar-count strong { color: #007aff; font-size: 16px; }
+
+    #outFilename {
+      flex: 1;
+      padding: 9px 13px;
+      border: 1px solid #d0d0d8;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      min-width: 0;
+      max-width: 320px;
+      transition: border-color .2s;
+    }
+    #outFilename:focus { border-color: #007aff; }
+
+    #downloadBtn {
+      padding: 11px 26px;
+      background: #34c759;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #downloadBtn:hover   { background: #2db54b; }
+    #downloadBtn:disabled { background: #c7c7cc; cursor: not-allowed; }
+
+    /* ── Loading overlay ── */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255,255,255,.85);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+    }
+    #overlay.show { display: flex; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid #e0e0e5;
+      border-top-color: #007aff;
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+      margin-bottom: 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #overlayText { font-size: 15px; color: #6e6e73; }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#007aff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+    <polyline points="14 2 14 8 20 8"/>
+    <line x1="16" y1="13" x2="8" y2="13"/>
+    <line x1="16" y1="17" x2="8" y2="17"/>
+  </svg>
+  <h1>PDF 페이지 추출기</h1>
+</header>
+
+<div class="container">
+
+  <!-- Upload -->
+  <div id="uploadArea">
+    <div class="upload-icon">📄</div>
+    <h2>PDF 파일을 드래그하거나 클릭하여 업로드</h2>
+    <p>페이지를 선택하고 새 PDF로 저장할 수 있습니다</p>
+    <input type="file" id="fileInput" accept=".pdf" style="display:none">
+  </div>
+
+  <!-- Controls -->
+  <div id="controls">
+    <div class="file-info">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#007aff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+      </svg>
+      <div>
+        <div class="file-name"  id="fileName"></div>
+        <div class="file-pages" id="filePages"></div>
+      </div>
+      <button id="changeBtn">파일 변경</button>
+    </div>
+
+    <div class="row">
+      <div class="field-group">
+        <label>페이지 선택 (범위 / 직접 입력)</label>
+        <input type="text" id="rangeInput" placeholder="예: 1-5, 7, 10-12">
+        <div class="hint">범위(1-5), 개별(7), 조합(1-3, 5, 8-10) 모두 가능</div>
+        <div class="error" id="rangeError"></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-secondary" id="selectAllBtn">전체 선택</button>
+        <button class="btn btn-secondary" id="deselectAllBtn">전체 해제</button>
+        <button class="btn btn-invert"    id="invertBtn">선택 반전</button>
+      </div>
+      <div class="sel-summary" id="selSummary">선택 없음</div>
+    </div>
+  </div>
+
+  <!-- Thumbnails -->
+  <div id="thumbSection">
+    <div class="section-header">
+      <div class="section-title">페이지 미리보기</div>
+      <div class="section-hint">클릭하여 선택 / 해제</div>
+    </div>
+    <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+    <div id="thumbGrid"></div>
+  </div>
+
+</div>
+
+<!-- Action bar -->
+<div id="actionBar">
+  <div class="bar-count"><strong id="barCount">0</strong>페이지 선택됨</div>
+  <input type="text" id="outFilename" placeholder="저장 파일명 (비우면 자동)">
+  <button id="downloadBtn" disabled>📥 PDF 저장</button>
+</div>
+
+<!-- Overlay -->
+<div id="overlay">
+  <div class="spinner"></div>
+  <div id="overlayText">처리 중...</div>
+</div>
+
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ── State ── */
+let pdfJsDoc   = null;
+let rawBytes   = null;   // Uint8Array
+let totalPages = 0;
+let selected   = new Set();
+let baseName   = '';
+
+/* ── Element refs ── */
+const uploadArea    = document.getElementById('uploadArea');
+const fileInput     = document.getElementById('fileInput');
+const controls      = document.getElementById('controls');
+const thumbSection  = document.getElementById('thumbSection');
+const thumbGrid     = document.getElementById('thumbGrid');
+const rangeInput    = document.getElementById('rangeInput');
+const rangeError    = document.getElementById('rangeError');
+const selSummary    = document.getElementById('selSummary');
+const actionBar     = document.getElementById('actionBar');
+const barCount      = document.getElementById('barCount');
+const outFilename   = document.getElementById('outFilename');
+const downloadBtn   = document.getElementById('downloadBtn');
+const overlay       = document.getElementById('overlay');
+const overlayText   = document.getElementById('overlayText');
+const progressWrap  = document.getElementById('progress-bar-wrap');
+const progressBar   = document.getElementById('progress-bar');
+
+/* ── Upload wiring ── */
+uploadArea.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => e.target.files[0] && openPDF(e.target.files[0]));
+
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f?.type === 'application/pdf') openPDF(f);
+});
+
+/* ── Control buttons ── */
+document.getElementById('changeBtn').addEventListener('click', reset);
+
+document.getElementById('selectAllBtn').addEventListener('click', () => {
+  for (let i = 1; i <= totalPages; i++) selected.add(i);
+  refresh();
+});
+document.getElementById('deselectAllBtn').addEventListener('click', () => {
+  selected.clear(); refresh();
+});
+document.getElementById('invertBtn').addEventListener('click', () => {
+  for (let i = 1; i <= totalPages; i++) {
+    selected.has(i) ? selected.delete(i) : selected.add(i);
+  }
+  refresh();
+});
+
+rangeInput.addEventListener('input', () => applyRangeText(rangeInput.value, false));
+downloadBtn.addEventListener('click', doDownload);
+
+/* ── Keyboard shortcuts ── */
+document.addEventListener('keydown', e => {
+  if (!pdfJsDoc) return;
+  if (e.target === rangeInput || e.target === outFilename) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); document.getElementById('selectAllBtn').click(); }
+  if (e.key === 'Escape') document.getElementById('deselectAllBtn').click();
+});
+
+/* ── Open PDF ── */
+async function openPDF(file) {
+  showOverlay('PDF 불러오는 중…');
+  try {
+    const buf = await file.arrayBuffer();
+    rawBytes  = new Uint8Array(buf);
+    pdfJsDoc  = await pdfjsLib.getDocument({ data: rawBytes.slice() }).promise;
+    totalPages = pdfJsDoc.numPages;
+    baseName  = file.name.replace(/\.pdf$/i, '');
+
+    document.getElementById('fileName').textContent  = file.name;
+    document.getElementById('filePages').textContent = `총 ${totalPages}페이지`;
+    outFilename.placeholder = `${baseName}_추출`;
+
+    uploadArea.style.display = 'none';
+    controls.classList.add('show');
+    thumbSection.classList.add('show');
+    actionBar.classList.add('show');
+    selected.clear();
+    refresh();
+    hideOverlay();
+    await renderThumbs();
+  } catch (err) {
+    hideOverlay();
+    alert('PDF를 열 수 없습니다. 올바른 PDF 파일인지 확인해 주세요.\n\n' + err.message);
+  }
+}
+
+/* ── Thumbnail rendering ── */
+async function renderThumbs() {
+  thumbGrid.innerHTML = '';
+
+  // Placeholder items first
+  for (let p = 1; p <= totalPages; p++) {
+    const item = makePlaceholder(p);
+    thumbGrid.appendChild(item);
+  }
+
+  progressWrap.style.display = 'block';
+  const BATCH = 6;
+  for (let i = 1; i <= totalPages; i += BATCH) {
+    const jobs = [];
+    for (let j = i; j < Math.min(i + BATCH, totalPages + 1); j++) jobs.push(renderPage(j));
+    await Promise.all(jobs);
+    progressBar.style.width = (Math.min(i + BATCH - 1, totalPages) / totalPages * 100) + '%';
+  }
+  progressWrap.style.display = 'none';
+}
+
+function makePlaceholder(p) {
+  const item = document.createElement('div');
+  item.className = 'thumb-item';
+  item.dataset.p = p;
+  item.innerHTML = `
+    <div class="thumb-frame">
+      <div class="thumb-placeholder">로딩 중…</div>
+      <div class="check-badge">✓</div>
+    </div>
+    <div class="page-label">${p}쪽</div>`;
+  item.addEventListener('click', () => togglePage(p));
+  return item;
+}
+
+async function renderPage(p) {
+  try {
+    const page  = await pdfJsDoc.getPage(p);
+    const TARGET_W = 160;
+    const vp0   = page.getViewport({ scale: 1 });
+    const scale = TARGET_W / vp0.width;
+    const vp    = page.getViewport({ scale });
+
+    const canvas  = document.createElement('canvas');
+    canvas.width  = vp.width;
+    canvas.height = vp.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+
+    const item  = thumbGrid.querySelector(`[data-p="${p}"]`);
+    if (!item) return;
+    const frame = item.querySelector('.thumb-frame');
+    frame.innerHTML = `<canvas></canvas><div class="check-badge">✓</div>`;
+    const dest  = frame.querySelector('canvas');
+    dest.width  = canvas.width;
+    dest.height = canvas.height;
+    dest.getContext('2d').drawImage(canvas, 0, 0);
+  } catch { /* silently skip */ }
+}
+
+/* ── Selection logic ── */
+function togglePage(p) {
+  selected.has(p) ? selected.delete(p) : selected.add(p);
+  refresh();
+}
+
+function refresh() {
+  // Sync thumbnails
+  thumbGrid.querySelectorAll('.thumb-item').forEach(el => {
+    const p = +el.dataset.p;
+    el.classList.toggle('selected', selected.has(p));
+  });
+  // Sync range text
+  rangeInput.value = selectedToRangeText();
+  rangeError.textContent = '';
+  // Sync counts
+  const n = selected.size;
+  selSummary.textContent = n ? `${n}페이지 선택됨` : '선택 없음';
+  barCount.textContent   = n;
+  downloadBtn.disabled   = n === 0;
+}
+
+function selectedToRangeText() {
+  if (!selected.size) return '';
+  const sorted = [...selected].sort((a, b) => a - b);
+  const ranges = [];
+  let s = sorted[0], e = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === e + 1) { e = sorted[i]; }
+    else { ranges.push(s === e ? `${s}` : `${s}-${e}`); s = e = sorted[i]; }
+  }
+  ranges.push(s === e ? `${s}` : `${s}-${e}`);
+  return ranges.join(', ');
+}
+
+function applyRangeText(text, syncField) {
+  if (!text.trim()) {
+    selected.clear();
+    syncRefreshNoField();
+    return;
+  }
+  const next = new Set();
+  let bad = false;
+  for (const part of text.split(',').map(s => s.trim()).filter(Boolean)) {
+    if (part.includes('-')) {
+      const [a, b] = part.split('-').map(s => parseInt(s.trim()));
+      if (isNaN(a) || isNaN(b) || a > b) { bad = true; continue; }
+      for (let i = Math.max(1, a); i <= Math.min(totalPages, b); i++) next.add(i);
+    } else {
+      const n = parseInt(part);
+      if (isNaN(n)) { bad = true; continue; }
+      if (n >= 1 && n <= totalPages) next.add(n);
+    }
+  }
+  rangeError.textContent = bad ? '입력 형식을 확인해 주세요 (예: 1-5, 7, 10-12)' : '';
+  selected = next;
+  syncRefreshNoField();
+}
+
+function syncRefreshNoField() {
+  thumbGrid.querySelectorAll('.thumb-item').forEach(el => {
+    el.classList.toggle('selected', selected.has(+el.dataset.p));
+  });
+  const n = selected.size;
+  selSummary.textContent = n ? `${n}페이지 선택됨` : '선택 없음';
+  barCount.textContent   = n;
+  downloadBtn.disabled   = n === 0;
+}
+
+/* ── Download ── */
+async function doDownload() {
+  if (!selected.size) return;
+  showOverlay('PDF 생성 중…');
+  try {
+    const { PDFDocument } = PDFLib;
+    const src    = await PDFDocument.load(rawBytes);
+    const out    = await PDFDocument.create();
+    const pages  = [...selected].sort((a, b) => a - b).map(p => p - 1);
+    const copied = await out.copyPages(src, pages);
+    copied.forEach(p => out.addPage(p));
+    const bytes  = await out.save();
+
+    const fname = (outFilename.value.trim() || `${baseName}_추출`).replace(/\.pdf$/i, '') + '.pdf';
+    const a     = document.createElement('a');
+    a.href      = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    a.download  = fname;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (err) {
+    alert('PDF 저장 중 오류가 발생했습니다.\n\n' + err.message);
+  }
+  hideOverlay();
+}
+
+/* ── Reset ── */
+function reset() {
+  pdfJsDoc = null; rawBytes = null; totalPages = 0;
+  selected.clear(); baseName = '';
+  thumbGrid.innerHTML = '';
+  rangeInput.value = '';
+  outFilename.value = '';
+  controls.classList.remove('show');
+  thumbSection.classList.remove('show');
+  actionBar.classList.remove('show');
+  uploadArea.style.display = '';
+  fileInput.value = '';
+}
+
+/* ── Overlay ── */
+function showOverlay(msg) { overlayText.textContent = msg; overlay.classList.add('show'); }
+function hideOverlay()    { overlay.classList.remove('show'); }
+</script>
+</body>
+</html>
