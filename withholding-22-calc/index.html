@@ -413,12 +413,12 @@
               <label class="label" for="type">업종 · 소득 유형</label>
               <div class="select-wrap">
                 <select id="type">
-                  <option value="general">일반 인적용역 — 프리랜서 · 강사 · 작가 · 디자이너 · 배달라이더 등</option>
+                  <option value="general">일반 인적용역 (프리랜서·강사·작가 등)</option>
                   <option value="medical">의료보건 용역 — 3.3% 유지</option>
                   <option value="insurance">보험모집인(보험설계사) — 3.3% 유지</option>
-                  <option value="visit">방문판매원 · 후원방문판매원 — 3.3% 유지</option>
+                  <option value="visit">방문판매·후원방문판매원 — 3.3% 유지</option>
                   <option value="delivery">음료품 계약배달 판매원 — 3.3% 유지</option>
-                  <option value="athlete">외국인 직업운동가(프로스포츠구단 계약) — 22%</option>
+                  <option value="athlete">외국인 직업운동가 — 22% (소득세 20%)</option>
                 </select>
               </div>
               <p class="hint" id="type-note">프리랜서·강사·작가·번역가·디자이너·개발자·배달라이더·대리운전기사 등 원천징수대상 인적용역 사업소득. 2027년 1월 1일 이후 지급분부터 2.2%가 적용됩니다.</p>
@@ -466,7 +466,7 @@
           </div>
 
           <div class="compare">
-            <h2>지급 시점별 비교 — 2026년 3.3% vs 2027년 2.2%</h2>
+            <h2 id="compare-title">지급 시점별 비교 — 2026년 3.3% vs 2027년 2.2%</h2>
             <div class="cmp-grid">
               <article class="cmp" id="cmp-2026">
                 <p class="cmp-tag">2026. 12. 31.까지 지급 <span class="cmp-on">적용 중</span></p>
@@ -879,6 +879,13 @@
         $('cmp-2026').classList.toggle('is-active', state.date === 'before');
         $('cmp-2027').classList.toggle('is-active', state.date === 'after');
 
+        /* 비교 제목 */
+        $('compare-title').textContent = t.kind === 'general'
+          ? '지급 시점별 비교 — 2026년 3.3% vs 2027년 2.2%'
+          : (t.kind === 'kept'
+            ? '지급 시점별 비교 — ' + t.name + ' · 2027년에도 3.3% 유지'
+            : '지급 시점별 비교 — ' + t.name + ' · 개정 전후 모두 22%');
+
         /* 차액 안내 */
         var diff = $('diff-line');
         if (t.kind === 'general') {
@@ -989,6 +996,7 @@
           btn.setAttribute('aria-selected', on ? 'true' : 'false');
           btn.tabIndex = on ? 0 : -1;
         });
+        $('calc-panel').setAttribute('aria-labelledby', mode === 'gross' ? 'tab-gross' : 'tab-net');
         $('amount-label').textContent = mode === 'gross' ? '세전 금액 (지급액)' : '목표 실수령액 (세후)';
         $('amount-help').textContent = mode === 'gross'
           ? '숫자만 입력해도 세 자리마다 쉼표가 붙습니다. 10원 미만 절사가 반영됩니다.'
