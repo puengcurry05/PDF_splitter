@@ -12,10 +12,9 @@
 - **새 PDF로 저장** — 고른 페이지만 선택한 순서대로 묶어 다운로드
 - **100% 브라우저 처리** — 파일을 서버로 올리지 않아 계약서·증빙처럼 개인적인 PDF도 안심하고 처리
 
-## 이 저장소에 함께 있는 도구
+## 함께 만든 도구
 
-- **2027 원천징수 2.2% 계산기** — `withholding-22-calc/`
-  - https://puengcurry05.github.io/PDF_splitter/withholding-22-calc/
+- **2027 원천징수 2.2% 계산기** — https://puengcurry05.github.io/withholding-22-calc/
   - 2027년 1월 1일 이후 지급분부터 프리랜서·인적용역 사업소득 원천징수 세율이 3.3% → 2.2%로 내려갑니다. 세전 금액으로 2026년 3.3%와 2027년 2.2%의 실수령액·차액을 비교하고, 실수령액 → 세전 역산, 3.3% 유지 업종(의료보건·보험모집인·방문판매·음료품 계약배달), 지급일 기준, 10원 미만 절사까지 반영합니다.
 
 ## 기술 구성
@@ -45,4 +44,4 @@ A free, in-browser PDF page extractor. Pick pages by range, individually, or in 
 
 - Live: https://puengcurry05.github.io/PDF_splitter/
 - Built with plain HTML/JS, [pdf-lib](https://pdf-lib.js.org/) and [pdf.js](https://mozilla.github.io/pdf.js/).
-- Also in this repo: a 2027 Korean withholding tax calculator (`withholding-22-calc/`).
+- Also: a 2027 Korean withholding tax 3.3% → 2.2% calculator — https://puengcurry05.github.io/withholding-22-calc/
